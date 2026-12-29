@@ -511,14 +511,27 @@ $("processButton").onclick = async () => {
       } catch (error) {
   const item = document.createElement("p");
 
-  const detail = error && error.message
-    ? error.message
-    : String(error);
+  console.error("ERROR OBJECT:", error);
+  console.error("ERROR TYPE:", typeof error);
+  console.error("ERROR STRING:", String(error));
+  console.error("ERROR STACK:", error?.stack);
+  console.error("OPENCV STATUS:", {
+    cvReady: cvReady,
+    cvExists: typeof cv !== "undefined",
+    inpaint: typeof cv !== "undefined" && typeof cv.inpaint,
+    Mat: typeof cv !== "undefined" && typeof cv.Mat
+  });
 
-  console.error("Detail kesalahan pemrosesan:", error);
+  let detail = "";
+
+  if (error instanceof Error) {
+    detail = error.message + "\n" + error.stack;
+  } else {
+    detail = String(error);
+  }
 
   item.textContent =
-    file.name + " gagal diproses: " + detail;
+    file.name + " gagal diproses:\n" + detail;
 
   $("results").appendChild(item);
   failed++;
