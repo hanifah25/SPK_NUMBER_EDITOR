@@ -314,6 +314,7 @@ function processImage(img) {
   const roi = getROI(width, height);
 
   let src = cv.imread(canvas);
+  let srcRGB = new cv.Mat();
   let gray = new cv.Mat();
   let mask = new cv.Mat();
   let kernel = new cv.Mat();
