@@ -507,20 +507,20 @@ $("processButton").onclick = async () => {
         success++;
 
       } catch (error) {
-        const item = document.createElement("p");
-        item.textContent =
-          const detail = error && error.message
-  ? error.message
-  : String(error);
+  const item = document.createElement("p");
 
-console.error("Detail kesalahan pemrosesan:", error);
+  const detail = error && error.message
+    ? error.message
+    : String(error);
 
-item.textContent =
-  file.name + " gagal diproses: " + detail;
+  console.error("Detail kesalahan pemrosesan:", error);
 
-        $("results").appendChild(item);
-        failed++;
-      }
+  item.textContent =
+    file.name + " gagal diproses: " + detail;
+
+  $("results").appendChild(item);
+  failed++;
+}
 
       // Memberi kesempatan browser memperbarui tampilan.
       await new Promise(resolve => setTimeout(resolve, 30));
