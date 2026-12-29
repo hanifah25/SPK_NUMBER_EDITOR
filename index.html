@@ -509,7 +509,14 @@ $("processButton").onclick = async () => {
       } catch (error) {
         const item = document.createElement("p");
         item.textContent =
-          file.name + " gagal diproses: " + error.message;
+          const detail = error && error.message
+  ? error.message
+  : String(error);
+
+console.error("Detail kesalahan pemrosesan:", error);
+
+item.textContent =
+  file.name + " gagal diproses: " + detail;
 
         $("results").appendChild(item);
         failed++;
