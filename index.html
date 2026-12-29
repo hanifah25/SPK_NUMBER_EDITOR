@@ -1,0 +1,431 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554">
+<title>SPK Number Editor</title>
+
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 18px;
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  color: #1e293b;
+}
+.container {
+  max-width: 850px;
+  margin: auto;
+}
+header {
+  background: #172554;
+  color: white;
+  padding: 22px;
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+h1 { margin: 0 0 8px; font-size: 25px; }
+.panel {
+  background: white;
+  padding: 18px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px #0000000d;
+}
+label {
+  display: block;
+  font-weight: bold;
+  margin: 12px 0 6px;
+}
+input, button {
+  width: 100%;
+  padding: 12px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  font-size: 15px;
+}
+button {
+  border: 0;
+  background: #2563eb;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 12px;
+}
+button:disabled {
+  background: #94a3b8;
+  cursor: wait;
+}
+.secondary { background: #475569; }
+.download { background: #15803d; }
+.preview {
+  width: 100%;
+  margin-top: 12px;
+  border-radius: 8px;
+  background: #e2e8f0;
+}
+.item {
+  border-top: 1px solid #e2e8f0;
+  padding: 15px 0;
+}
+.status {
+  font-size: 14px;
+  color: #475569;
+  margin-top: 8px;
+  white-space: pre-wrap;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+small { color: #64748b; }
+@media(max-width:550px) {
+  .grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+  <h1>SPK NUMBER EDITOR</h1>
+  <div>Koreksi tulisan SPK pada foto</div>
+</header>
+
+<div class="panel">
+  <label>Pilih Foto (bisa banyak)</label>
+  <input type="file" id="files" accept="image/*" multiple>
+
+  <label>Nomor SPK Pengganti</label>
+  <input id="replacement" type="text"
+    placeholder="Contoh: SPK 1234">
+
+  <div class="grid">
+    <div>
+      <label>Posisi X (%)</label>
+      <input id="x" type="number" value="0">
+    </div>
+    <div>
+      <label>Posisi Y (%)</label>
+      <input id="y" type="number" value="75">
+    </div>
+    <div>
+      <label>Lebar Area (%)</label>
+      <input id="w" type="number" value="40">
+    </div>
+    <div>
+      <label>Tinggi Area (%)</label>
+      <input id="h" type="number" value="8">
+    </div>
+  </div>
+
+  <label>Threshold</label>
+  <input id="threshold" type="number" value="170" min="0" max="255">
+
+  <label>
+    <input id="addLabel" type="checkbox" checked
+      style="width:auto">
+    Tambahkan label KOREKSI SPK
+  </label>
+
+  <button class="secondary" id="previewButton">
+    Tampilkan Area SPK
+  </button>
+
+  <button id="processButton" disabled>
+    PROSES FOTO
+  </button>
+
+  <div class="status" id="status">
+    Menunggu OpenCV siap...
+  </div>
+
+  <canvas id="preview" class="preview"></canvas>
+</div>
+
+<div class="panel">
+  <h3>Hasil Koreksi</h3>
+  <div id="results">Belum ada hasil.</div>
+</div>
+
+</div>
+
+<script>
+let cvReady = false;
+let selectedFiles = [];
+
+const $ = id => document.getElementById(id);
+
+const cvScript = document.createElement("script");
+cvScript.src =
+"https://docs.opencv.org/4.x/opencv.js";
+cvScript.async = true;
+
+cvScript.onload = () => {
+  if (typeof cv !== "undefined") {
+    cv.onRuntimeInitialized = () => {
+      cvReady = true;
+      $("status").textContent =
+        "OpenCV siap. Silakan pilih foto.";
+      $("processButton").disabled = false;
+    };
+  }
+};
+
+document.head.appendChild(cvScript);
+
+$("files").addEventListener("change", event => {
+  selectedFiles = Array.from(event.target.files);
+  $("status").textContent =
+    selectedFiles.length + " foto dipilih.";
+});
+
+function getROI(width, height) {
+  const x = Number($("x").value) / 100 * width;
+  const y = Number($("y").value) / 100 * height;
+  const w = Number($("w").value) / 100 * width;
+  const h = Number($("h").value) / 100 * height;
+
+  return {
+    x: Math.max(0, Math.min(width - 1, Math.round(x))),
+    y: Math.max(0, Math.min(height - 1, Math.round(y))),
+    w: Math.max(1, Math.min(width - Math.round(x), Math.round(w))),
+    h: Math.max(1, Math.min(height - Math.round(y), Math.round(h)))
+  };
+}
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+$("previewButton").onclick = async () => {
+  if (!selectedFiles.length) {
+    alert("Pilih foto terlebih dahulu.");
+    return;
+  }
+
+  const img = await loadImage(selectedFiles[0]);
+  const canvas = $("preview");
+  const ctx = canvas.getContext("2d");
+
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  ctx.drawImage(img, 0, 0);
+
+  const r = getROI(canvas.width, canvas.height);
+
+  ctx.strokeStyle = "red";
+  ctx.lineWidth = Math.max(3, canvas.width * 0.003);
+  ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+  $("status").textContent =
+    "Area SPK ditandai dengan kotak merah.";
+};
+
+function processImage(img) {
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0);
+
+  const width = canvas.width;
+  const height = canvas.height;
+  const roi = getROI(width, height);
+
+  let src = cv.imread(canvas);
+  let gray = new cv.Mat();
+  let mask = new cv.Mat();
+  let kernel = new cv.Mat();
+  let dilated = new cv.Mat();
+  let result = new cv.Mat();
+
+  try {
+    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+
+    const roiRect = new cv.Rect(
+      roi.x, roi.y, roi.w, roi.h
+    );
+
+    let grayROI = gray.roi(roiRect);
+    let maskROI = mask;
+
+    cv.threshold(
+      grayROI,
+      maskROI,
+      Number($("threshold").value),
+      255,
+      cv.THRESH_BINARY
+    );
+
+    grayROI.delete();
+
+    kernel = cv.Mat.ones(3, 3, cv.CV_8U);
+
+    cv.dilate(
+      mask,
+      dilated,
+      kernel,
+      new cv.Point(-1, -1),
+      1
+    );
+
+    cv.inpaint(
+      src,
+      dilated,
+      result,
+      3,
+      cv.INPAINT_TELEA
+    );
+
+    cv.imshow(canvas, result);
+
+    const text = $("replacement").value.trim();
+
+    if (text) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      let fontSize = Math.max(10, Math.round(roi.h * 0.72));
+
+      ctx.font = "bold " + fontSize + "px Arial";
+
+      while (
+        ctx.measureText(text).width > roi.w * 0.94 &&
+        fontSize > 5
+      ) {
+        fontSize--;
+        ctx.font = "bold " + fontSize + "px Arial";
+      }
+
+      const centerX = roi.x + roi.w / 2;
+      const centerY = roi.y + roi.h / 2;
+
+      ctx.fillStyle = "rgba(0,0,0,0.65)";
+      ctx.fillText(text, centerX + 1, centerY + 1);
+
+      ctx.fillStyle = "white";
+      ctx.fillText(text, centerX, centerY);
+    }
+
+    if ($("addLabel").checked) {
+      const label = "KOREKSI SPK";
+      const size = Math.max(12, Math.round(roi.h * 0.45));
+
+      ctx.font = "bold " + size + "px Arial";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+
+      ctx.fillStyle = "rgba(0,0,0,0.7)";
+      ctx.fillText(label, roi.x + 2, roi.y + roi.h + 3);
+
+      ctx.fillStyle = "#00ffff";
+      ctx.fillText(label, roi.x, roi.y + roi.h);
+    }
+
+    return canvas;
+
+  } finally {
+    src.delete();
+    gray.delete();
+    mask.delete();
+    kernel.delete();
+    dilated.delete();
+    result.delete();
+  }
+}
+
+$("processButton").onclick = async () => {
+  if (!cvReady) {
+    alert("OpenCV belum siap.");
+    return;
+  }
+
+  if (!selectedFiles.length) {
+    alert("Pilih foto terlebih dahulu.");
+    return;
+  }
+
+  if (!$("replacement").value.trim()) {
+    alert("Masukkan nomor SPK pengganti.");
+    return;
+  }
+
+  $("processButton").disabled = true;
+  $("results").innerHTML = "";
+
+  for (let i = 0; i < selectedFiles.length; i++) {
+    const file = selectedFiles[i];
+
+    $("status").textContent =
+      "Memproses foto " + (i + 1) +
+      " dari " + selectedFiles.length;
+
+    try {
+      const img = await loadImage(file);
+      const output = processImage(img);
+
+      const blob = await new Promise(resolve =>
+        output.toBlob(resolve, "image/jpeg", 0.95)
+      );
+
+      const url = URL.createObjectURL(blob);
+
+      const baseName = file.name.replace(/\.[^.]+$/, "");
+      const outputName = baseName + "_KOREKSI.jpg";
+
+      const item = document.createElement("div");
+      item.className = "item";
+
+      const title = document.createElement("strong");
+      title.textContent = outputName;
+
+      const image = document.createElement("img");
+      image.src = url;
+      image.className = "preview";
+
+      const download = document.createElement("a");
+      download.href = url;
+      download.download = outputName;
+
+      const button = document.createElement("button");
+      button.className = "download";
+      button.textContent = "DOWNLOAD JPG";
+      button.onclick = () => download.click();
+
+      item.append(title, image, download);
+      download.appendChild(button);
+
+      $("results").appendChild(item);
+
+    } catch (error) {
+      const item = document.createElement("p");
+      item.textContent =
+        file.name + " gagal diproses: " + error.message;
+      $("results").appendChild(item);
+    }
+  }
+
+  $("status").textContent = "Proses selesai.";
+  $("processButton").disabled = false;
+};
+</script>
+</body>
+</html>
