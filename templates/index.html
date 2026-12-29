@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123b63">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SPK Editor">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <title>SPK Number Editor</title>
+</head>
+<body>
+<main class="wrap">
+  <header><div class="brand-icon">✎</div><h1>SPK NUMBER EDITOR</h1>
+    <p>Upload foto, atur area tulisan, masukkan teks pengganti, lalu simpan hasil koreksi dalam JPG.</p>
+  </header>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  <form action="/process" method="post" enctype="multipart/form-data" id="editorForm">
+    <section class="panel">
+      <h2>1. Upload Foto</h2>
+      <label class="filebox"><span>📷 Pilih foto dari perangkat</span>
+        <input id="photos" type="file" name="photos" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple required>
+      </label>
+      <p class="muted small">Bisa memilih beberapa foto sekaligus. Foto asli tidak diubah.</p>
+      <div id="fileNames" class="small"></div>
+    </section>
+    <section class="panel">
+      <h2>2. Teks / Nomor Pengganti</h2>
+      <input class="text-input" type="text" name="new_spk" placeholder="Contoh: WERINGIN 9)200 KE 5" required maxlength="120">
+      <h2 class="section-title">3. Pengaturan Area Tulisan</h2>
+      <p class="muted small">Atur kotak merah agar tepat mengelilingi tulisan lama. Nilai menggunakan persentase ukuran foto.</p>
+      <div class="controls">
+        <label>Posisi X (%) <output id="xVal">0</output><input type="range" name="x" id="x" min="0" max="100" step="0.5" value="0"></label>
+        <label>Posisi Y (%) <output id="yVal">75</output><input type="range" name="y" id="y" min="0" max="100" step="0.5" value="75"></label>
+        <label>Lebar Area (%) <output id="wVal">40</output><input type="range" name="w" id="w" min="1" max="100" step="0.5" value="40"></label>
+        <label>Tinggi Area (%) <output id="hVal">8</output><input type="range" name="h" id="h" min="1" max="30" step="0.5" value="8"></label>
+        <label>Sensitivitas Deteksi Tulisan <output id="thresholdVal">170</output><input type="range" name="threshold" id="threshold" min="100" max="250" step="5" value="170"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="add_label" checked> Tambahkan penanda KOREKSI SPK</label>
+    </section>
+    <section class="panel">
+      <h2>4. Preview Area Tulisan</h2>
+      <p class="muted small">Pilih foto terlebih dahulu. Kotak merah menunjukkan area yang akan dibersihkan dan ditulis ulang.</p>
+      <div class="preview-wrap"><canvas id="previewCanvas"></canvas><div id="previewEmpty">Preview foto akan tampil di sini.</div></div>
+      <button class="secondary" type="button" id="previewBtn">PERBARUI PREVIEW</button>
+    </section>
+    <button class="primary" type="submit" id="processBtn">PROSES DAN SIMPAN JPG</button>
+    <p id="loading" class="muted center" hidden>Foto sedang diproses. Mohon tunggu dan jangan tutup halaman.</p>
+  </form>
+  <footer>SPK Number Editor • Output JPG • Foto asli tetap aman</footer>
+</main>
+<script>
+const photoInput=document.getElementById('photos');
+const canvas=document.getElementById('previewCanvas');
+const ctx=canvas.getContext('2d');
+const empty=document.getElementById('previewEmpty');
+let previewImage=null;
+photoInput.addEventListener('change',()=>{
+  const files=[...photoInput.files];
+  document.getElementById('fileNames').textContent=files.length ? files.length+' foto dipilih: '+files.map(f=>f.name).join(', ') : '';
+  if(files.length){const url=URL.createObjectURL(files[0]);previewImage=new Image();previewImage.onload=drawPreview;previewImage.src=url;}
+});
+['x','y','w','h','threshold'].forEach(id=>{
+  const el=document.getElementById(id),out=document.getElementById(id+'Val');
+  el.addEventListener('input',()=>{out.value=el.value;drawPreview();});
+});
+function drawPreview(){
+  if(!previewImage)return;
+  const maxWidth=Math.min(document.querySelector('.preview-wrap').clientWidth-16,1000);
+  const scale=Math.min(1,maxWidth/previewImage.naturalWidth);
+  canvas.width=Math.round(previewImage.naturalWidth*scale);
+  canvas.height=Math.round(previewImage.naturalHeight*scale);
+  ctx.drawImage(previewImage,0,0,canvas.width,canvas.height);
+  const x=Number(document.getElementById('x').value),y=Number(document.getElementById('y').value);
+  const w=Number(document.getElementById('w').value),h=Number(document.getElementById('h').value);
+  ctx.strokeStyle='red';ctx.lineWidth=Math.max(2,canvas.width/500);
+  ctx.strokeRect(canvas.width*x/100,canvas.height*y/100,canvas.width*Math.min(w,100-x)/100,canvas.height*Math.min(h,100-y)/100);
+  empty.hidden=true;canvas.style.display='block';
+}
+document.getElementById('previewBtn').addEventListener('click',drawPreview);
+window.addEventListener('resize',drawPreview);
+document.getElementById('editorForm').addEventListener('submit',()=>{
+  document.getElementById('loading').hidden=false;
+  document.getElementById('processBtn').disabled=true;
+  document.getElementById('processBtn').textContent='SEDANG MEMPROSES...';
+});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/static/sw.js').catch(()=>{});}
+</script>
+</body>
+</html>

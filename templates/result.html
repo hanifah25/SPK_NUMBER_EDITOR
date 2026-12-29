@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123b63">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<title>Hasil Koreksi - SPK Number Editor</title></head>
+<body><main class="wrap wide">
+<header><div class="brand-icon">✓</div><h1>PROSES SELESAI</h1><p>Berikut hasil koreksi foto SPK kamu.</p></header>
+<section class="stats">
+<div><b>{{ total }}</b><span>Total Foto</span></div>
+<div><b>{{ success }}</b><span>Berhasil</span></div>
+<div><b>{{ failed }}</b><span>Gagal</span></div>
+<div><b>JPG</b><span>Format Hasil</span></div>
+</section>
+<section class="panel"><h2>Teks Pengganti</h2><p class="result-text">{{ new_spk }}</p></section>
+<section class="panel"><h2>Detail Hasil</h2><div class="table-wrap"><table><thead><tr><th>Nama File</th><th>Status</th><th>Keterangan</th><th>File Hasil</th></tr></thead><tbody>
+{% for item in records %}<tr><td>{{ item.original }}</td><td><span class="status {{ 'ok' if item.status == 'BERHASIL' else 'bad' }}">{{ item.status }}</span></td><td>{{ item.message }}</td><td>{% if item.output %}<a class="download-link" href="{{ url_for('download', batch_id=batch_id, filename=item.output) }}">⬇ {{ item.output }}</a>{% else %}-{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="panel"><h2>Download Hasil JPG</h2><div class="download-list">
+{% for item in records %}{% if item.output %}<a class="download-link" href="{{ url_for('download', batch_id=batch_id, filename=item.output) }}">⬇ Download {{ item.output }}</a>{% endif %}{% endfor %}
+</div></section>
+<a class="button" href="/">← KEMBALI KE APLIKASI</a>
+<footer>SPK Number Editor • Foto asli tidak diubah</footer>
+</main><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/static/sw.js').catch(()=>{});}</script></body></html>
