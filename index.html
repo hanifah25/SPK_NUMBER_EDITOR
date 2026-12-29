@@ -9,6 +9,7 @@
 
 <style>
 * { box-sizing: border-box; }
+
 body {
   margin: 0;
   padding: 18px;
@@ -16,10 +17,12 @@ body {
   background: #f1f5f9;
   color: #1e293b;
 }
+
 .container {
   max-width: 850px;
   margin: auto;
 }
+
 header {
   background: #172554;
   color: white;
@@ -27,7 +30,9 @@ header {
   border-radius: 12px;
   margin-bottom: 18px;
 }
+
 h1 { margin: 0 0 8px; font-size: 25px; }
+
 .panel {
   background: white;
   padding: 18px;
@@ -35,55 +40,86 @@ h1 { margin: 0 0 8px; font-size: 25px; }
   margin-bottom: 16px;
   box-shadow: 0 2px 8px #0000000d;
 }
+
 label {
   display: block;
   font-weight: bold;
   margin: 12px 0 6px;
 }
-input, button {
+
+input[type="text"],
+input[type="number"],
+input[type="file"] {
   width: 100%;
   padding: 12px;
   border-radius: 7px;
   border: 1px solid #cbd5e1;
   font-size: 15px;
 }
+
 button {
+  width: 100%;
+  padding: 13px;
+  border-radius: 7px;
   border: 0;
   background: #2563eb;
   color: white;
+  font-size: 15px;
   font-weight: bold;
   cursor: pointer;
   margin-top: 12px;
 }
+
 button:disabled {
   background: #94a3b8;
   cursor: wait;
 }
+
 .secondary { background: #475569; }
 .download { background: #15803d; }
+
 .preview {
   width: 100%;
   margin-top: 12px;
   border-radius: 8px;
   background: #e2e8f0;
 }
-.item {
-  border-top: 1px solid #e2e8f0;
-  padding: 15px 0;
-}
-.status {
-  font-size: 14px;
-  color: #475569;
-  margin-top: 8px;
-  white-space: pre-wrap;
-}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 12px;
 }
+
+.item {
+  border-top: 1px solid #e2e8f0;
+  padding: 15px 0;
+}
+
+.status {
+  font-size: 14px;
+  color: #475569;
+  margin-top: 10px;
+  white-space: pre-wrap;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-weight: bold;
+}
+
+.checkbox-row input {
+  width: 18px;
+  height: 18px;
+}
+
 small { color: #64748b; }
+
 @media(max-width:550px) {
+  body { padding: 10px; }
   .grid { grid-template-columns: 1fr; }
 }
 </style>
@@ -98,54 +134,54 @@ small { color: #64748b; }
 </header>
 
 <div class="panel">
+
   <label>Pilih Foto (bisa banyak)</label>
-  <input type="file" id="files" accept="image/*" multiple>
+  <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple>
 
   <label>Nomor SPK Pengganti</label>
-  <input id="replacement" type="text"
-    placeholder="Contoh: SPK 1234">
+  <input id="replacement" type="text" placeholder="Contoh: SPK 1234">
 
   <div class="grid">
     <div>
       <label>Posisi X (%)</label>
-      <input id="x" type="number" value="0">
+      <input id="x" type="number" value="0" min="0" max="100">
     </div>
     <div>
       <label>Posisi Y (%)</label>
-      <input id="y" type="number" value="75">
+      <input id="y" type="number" value="75" min="0" max="100">
     </div>
     <div>
       <label>Lebar Area (%)</label>
-      <input id="w" type="number" value="40">
+      <input id="w" type="number" value="40" min="1" max="100">
     </div>
     <div>
       <label>Tinggi Area (%)</label>
-      <input id="h" type="number" value="8">
+      <input id="h" type="number" value="8" min="1" max="100">
     </div>
   </div>
 
   <label>Threshold</label>
   <input id="threshold" type="number" value="170" min="0" max="255">
 
-  <label>
-    <input id="addLabel" type="checkbox" checked
-      style="width:auto">
+  <label class="checkbox-row">
+    <input id="addLabel" type="checkbox" checked>
     Tambahkan label KOREKSI SPK
   </label>
 
   <button class="secondary" id="previewButton">
-    Tampilkan Area SPK
+    TAMPILKAN AREA SPK
   </button>
+
+  <canvas id="preview" class="preview"></canvas>
 
   <button id="processButton" disabled>
     PROSES FOTO
   </button>
 
   <div class="status" id="status">
-    Menunggu OpenCV siap...
+    Sedang memuat OpenCV...
   </div>
 
-  <canvas id="preview" class="preview"></canvas>
 </div>
 
 <div class="panel">
@@ -162,41 +198,48 @@ let selectedFiles = [];
 const $ = id => document.getElementById(id);
 
 const cvScript = document.createElement("script");
-cvScript.src =
-"https://docs.opencv.org/4.x/opencv.js";
+cvScript.src = "https://docs.opencv.org/4.x/opencv.js";
 cvScript.async = true;
 
 cvScript.onload = () => {
-  if (typeof cv !== "undefined") {
-    cv.onRuntimeInitialized = () => {
-      cvReady = true;
-      $("status").textContent =
-        "OpenCV siap. Silakan pilih foto.";
-      $("processButton").disabled = false;
-    };
+  if (typeof cv === "undefined") {
+    $("status").textContent = "OpenCV gagal dimuat. Periksa koneksi internet.";
+    return;
   }
+
+  cv.onRuntimeInitialized = () => {
+    cvReady = true;
+    $("status").textContent = "OpenCV siap. Silakan pilih foto.";
+    $("processButton").disabled = false;
+  };
+};
+
+cvScript.onerror = () => {
+  $("status").textContent = "Tidak dapat memuat OpenCV. Periksa koneksi internet.";
 };
 
 document.head.appendChild(cvScript);
 
-$("files").addEventListener("change", event => {
-  selectedFiles = Array.from(event.target.files);
-  $("status").textContent =
-    selectedFiles.length + " foto dipilih.";
-});
-
 function getROI(width, height) {
-  const x = Number($("x").value) / 100 * width;
-  const y = Number($("y").value) / 100 * height;
-  const w = Number($("w").value) / 100 * width;
-  const h = Number($("h").value) / 100 * height;
+  const xPercent = Math.max(0, Math.min(100, Number($("x").value) || 0));
+  const yPercent = Math.max(0, Math.min(100, Number($("y").value) || 0));
+  const wPercent = Math.max(1, Math.min(100, Number($("w").value) || 1));
+  const hPercent = Math.max(1, Math.min(100, Number($("h").value) || 1));
 
-  return {
-    x: Math.max(0, Math.min(width - 1, Math.round(x))),
-    y: Math.max(0, Math.min(height - 1, Math.round(y))),
-    w: Math.max(1, Math.min(width - Math.round(x), Math.round(w))),
-    h: Math.max(1, Math.min(height - Math.round(y), Math.round(h)))
-  };
+  const x = Math.min(width - 1, Math.round(xPercent / 100 * width));
+  const y = Math.min(height - 1, Math.round(yPercent / 100 * height));
+
+  const w = Math.max(1, Math.min(
+    width - x,
+    Math.round(wPercent / 100 * width)
+  ));
+
+  const h = Math.max(1, Math.min(
+    height - y,
+    Math.round(hPercent / 100 * height)
+  ));
+
+  return { x, y, w, h };
 }
 
 function loadImage(file) {
@@ -209,10 +252,23 @@ function loadImage(file) {
       resolve(img);
     };
 
-    img.onerror = reject;
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Foto tidak dapat dibuka."));
+    };
+
     img.src = url;
   });
 }
+
+$("files").addEventListener("change", event => {
+  selectedFiles = Array.from(event.target.files);
+
+  $("status").textContent =
+    selectedFiles.length + " foto dipilih.";
+
+  $("results").textContent = "Belum ada hasil.";
+});
 
 $("previewButton").onclick = async () => {
   if (!selectedFiles.length) {
@@ -220,26 +276,33 @@ $("previewButton").onclick = async () => {
     return;
   }
 
-  const img = await loadImage(selectedFiles[0]);
-  const canvas = $("preview");
-  const ctx = canvas.getContext("2d");
+  try {
+    const img = await loadImage(selectedFiles[0]);
+    const canvas = $("preview");
+    const ctx = canvas.getContext("2d");
 
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  ctx.drawImage(img, 0, 0);
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
 
-  const r = getROI(canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0);
 
-  ctx.strokeStyle = "red";
-  ctx.lineWidth = Math.max(3, canvas.width * 0.003);
-  ctx.strokeRect(r.x, r.y, r.w, r.h);
+    const roi = getROI(canvas.width, canvas.height);
 
-  $("status").textContent =
-    "Area SPK ditandai dengan kotak merah.";
+    ctx.strokeStyle = "red";
+    ctx.lineWidth = Math.max(3, canvas.width * 0.003);
+    ctx.strokeRect(roi.x, roi.y, roi.w, roi.h);
+
+    $("status").textContent =
+      "Area SPK ditandai dengan kotak merah. Periksa posisinya.";
+
+  } catch (error) {
+    $("status").textContent = error.message;
+  }
 };
 
 function processImage(img) {
   const canvas = document.createElement("canvas");
+
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
 
@@ -256,17 +319,23 @@ function processImage(img) {
   let kernel = new cv.Mat();
   let dilated = new cv.Mat();
   let result = new cv.Mat();
+  let grayROI = null;
+  let maskROI = null;
 
   try {
     cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
 
-    const roiRect = new cv.Rect(
+    // Mask dibuat sebesar foto, bukan sebesar area ROI.
+    mask = cv.Mat.zeros(height, width, cv.CV_8UC1);
+
+    const rect = new cv.Rect(
       roi.x, roi.y, roi.w, roi.h
     );
 
-    let grayROI = gray.roi(roiRect);
-    let maskROI = mask;
+    grayROI = gray.roi(rect);
+    maskROI = mask.roi(rect);
 
+    // Deteksi piksel terang hanya di area SPK.
     cv.threshold(
       grayROI,
       maskROI,
@@ -275,8 +344,7 @@ function processImage(img) {
       cv.THRESH_BINARY
     );
 
-    grayROI.delete();
-
+    // Perluas mask agar bekas tulisan lama ikut terhapus.
     kernel = cv.Mat.ones(3, 3, cv.CV_8U);
 
     cv.dilate(
@@ -287,6 +355,7 @@ function processImage(img) {
       1
     );
 
+    // Hapus tulisan lama.
     cv.inpaint(
       src,
       dilated,
@@ -297,6 +366,7 @@ function processImage(img) {
 
     cv.imshow(canvas, result);
 
+    // Tulis nomor SPK baru.
     const text = $("replacement").value.trim();
 
     if (text) {
@@ -325,6 +395,7 @@ function processImage(img) {
       ctx.fillText(text, centerX, centerY);
     }
 
+    // Label tambahan.
     if ($("addLabel").checked) {
       const label = "KOREKSI SPK";
       const size = Math.max(12, Math.round(roi.h * 0.45));
@@ -333,16 +404,24 @@ function processImage(img) {
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
 
+      const labelY = Math.min(
+        height - size,
+        roi.y + roi.h + 3
+      );
+
       ctx.fillStyle = "rgba(0,0,0,0.7)";
-      ctx.fillText(label, roi.x + 2, roi.y + roi.h + 3);
+      ctx.fillText(label, roi.x + 2, labelY + 1);
 
       ctx.fillStyle = "#00ffff";
-      ctx.fillText(label, roi.x, roi.y + roi.h);
+      ctx.fillText(label, roi.x, labelY);
     }
 
     return canvas;
 
   } finally {
+    if (grayROI) grayROI.delete();
+    if (maskROI) maskROI.delete();
+
     src.delete();
     gray.delete();
     mask.delete();
@@ -354,7 +433,7 @@ function processImage(img) {
 
 $("processButton").onclick = async () => {
   if (!cvReady) {
-    alert("OpenCV belum siap.");
+    alert("OpenCV belum siap. Tunggu beberapa saat.");
     return;
   }
 
@@ -369,62 +448,85 @@ $("processButton").onclick = async () => {
   }
 
   $("processButton").disabled = true;
-  $("results").innerHTML = "";
+  $("previewButton").disabled = true;
+  $("results").textContent = "";
 
-  for (let i = 0; i < selectedFiles.length; i++) {
-    const file = selectedFiles[i];
+  let success = 0;
+  let failed = 0;
+
+  try {
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i];
+
+      $("status").textContent =
+        "Memproses foto " + (i + 1) +
+        " dari " + selectedFiles.length + "...";
+
+      try {
+        const img = await loadImage(file);
+        const output = processImage(img);
+
+        const blob = await new Promise((resolve, reject) => {
+          output.toBlob(result => {
+            if (result) resolve(result);
+            else reject(new Error("Gagal membuat JPG."));
+          }, "image/jpeg", 0.95);
+        });
+
+        const url = URL.createObjectURL(blob);
+        const baseName = file.name.replace(/\.[^.]+$/, "");
+        const outputName = baseName + "_KOREKSI.jpg";
+
+        const item = document.createElement("div");
+        item.className = "item";
+
+        const title = document.createElement("strong");
+        title.textContent = outputName;
+
+        const image = document.createElement("img");
+        image.src = url;
+        image.className = "preview";
+        image.alt = outputName;
+
+        const button = document.createElement("button");
+        button.className = "download";
+        button.textContent = "DOWNLOAD JPG";
+
+        button.onclick = () => {
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = outputName;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        };
+
+        item.append(title, image, button);
+        $("results").appendChild(item);
+
+        success++;
+
+      } catch (error) {
+        const item = document.createElement("p");
+        item.textContent =
+          file.name + " gagal diproses: " + error.message;
+
+        $("results").appendChild(item);
+        failed++;
+      }
+
+      // Memberi kesempatan browser memperbarui tampilan.
+      await new Promise(resolve => setTimeout(resolve, 30));
+    }
 
     $("status").textContent =
-      "Memproses foto " + (i + 1) +
-      " dari " + selectedFiles.length;
+      "Selesai!\nBerhasil: " + success +
+      "\nGagal: " + failed;
 
-    try {
-      const img = await loadImage(file);
-      const output = processImage(img);
-
-      const blob = await new Promise(resolve =>
-        output.toBlob(resolve, "image/jpeg", 0.95)
-      );
-
-      const url = URL.createObjectURL(blob);
-
-      const baseName = file.name.replace(/\.[^.]+$/, "");
-      const outputName = baseName + "_KOREKSI.jpg";
-
-      const item = document.createElement("div");
-      item.className = "item";
-
-      const title = document.createElement("strong");
-      title.textContent = outputName;
-
-      const image = document.createElement("img");
-      image.src = url;
-      image.className = "preview";
-
-      const download = document.createElement("a");
-      download.href = url;
-      download.download = outputName;
-
-      const button = document.createElement("button");
-      button.className = "download";
-      button.textContent = "DOWNLOAD JPG";
-      button.onclick = () => download.click();
-
-      item.append(title, image, download);
-      download.appendChild(button);
-
-      $("results").appendChild(item);
-
-    } catch (error) {
-      const item = document.createElement("p");
-      item.textContent =
-        file.name + " gagal diproses: " + error.message;
-      $("results").appendChild(item);
-    }
+  } finally {
+    $("processButton").disabled = false;
+    $("previewButton").disabled = false;
   }
-
-  $("status").textContent = "Proses selesai.";
-  $("processButton").disabled = false;
 };
 </script>
 </body>
